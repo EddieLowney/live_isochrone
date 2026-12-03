@@ -17,16 +17,17 @@ origin:
 
 grid:
   kind: hex
-  cell_km: 0.0255      # ~44 m across. This is at the edge of what the data
-                       # supports: OSM sidewalk nodes sit 10-40 m apart, so
-                       # neighbouring cells increasingly snap to the same node
-                       # and stop being genuinely distinguishable.
-  rings: 36            # 3,997 cells over ~1.6 km — two thirds the previous
-                       # radius at the same cell count. Compute is unchanged
-                       # (RAPTOR ignores cell count; compose is ~0.12 s), and
-                       # the payload is unchanged at ~2.2 MB.
-                       # transit only beats walking past ~1 km, so a 600 m
-                       # grid would show nothing but walking
+  cell_km: 0.0289      # 50 m between cell centres (cell_km x sqrt 3). 44 m was
+                       # at the edge of what the data supports: OSM sidewalk
+                       # nodes sit 10-40 m apart, so neighbouring cells began
+                       # snapping to the same node.
+  rings: 72            # 15,769 cells over ~3.6 km. RAPTOR cost is flat in cell
+                       # count (~2.2 s on an M-series Mac at any size); only
+                       # compose, GeoJSON and gzip grow — ~1.5 s more than at
+                       # 4k cells. Payload ~1.4 MB gzipped per surface update,
+                       # ~32k field triangles in the browser.
+                       # Changing cell_km or rings changes what every cell id
+                       # means: point store.path at a new file when you do.
 
 provider:
   kind: raptor
@@ -86,7 +87,8 @@ provider:
 
 store:
   kind: sqlite
-  path: data/raptor-surface.db
+  path: data/raptor-surface-50m.db   # per grid: cell ids are positions, so a
+                                      # different grid must not reuse a store
   record_estimates: false  # Under passthrough reconstruction the estimate is
                            # a copy of the observation, so storing it doubles
                            # the archive for no information.
@@ -105,7 +107,7 @@ budget:
     # Must exceed the cell count, or the sampler silently measures a rotating
     # subset and the egress matrix is rebuilt for it every cycle. RAPTOR bills
     # one unit per cycle regardless, so this is only a runaway guard.
-    units_per_cycle: 5000
+    units_per_cycle: 20000
 
 sampling:
   kind: staleness            # degenerate when the allowance covers every cell
@@ -128,10 +130,10 @@ mask:
 engine:
   cycle_seconds: 30          # MBTA republishes GTFS-RT roughly every 30 s, so
                              # cycling faster than this gains nothing real.
-  archive_every: 20          # Write observations every Nth cycle. At 30 s
-                             # cycles and 4,000 cells that is one row per cell
-                             # per 10 minutes, or ~575k rows a day. Writing
-                             # every cycle would be 11.5 million.
+  archive_every: 60          # Write observations every Nth cycle. At 30 s
+                             # cycles and ~16,000 cells that is one row per cell
+                             # per 30 minutes, ~750k rows (~150 MB) a day.
+                             # Writing every cycle would be 45 million.
   refit_every: 100000        # nothing to refit
   history_cycles: 500
   validation_holdout: 0      # nothing is reconstructed, so nothing to validate
@@ -152,7 +154,7 @@ render:
   # EOF
   # )"
   absolute_min_minutes: 2          # nothing from the origin is faster than this
-  absolute_max_minutes: 20         # 1.6 km radius; the far edge is a ~30 min walk
+  absolute_max_minutes: 45         # 3.6 km radius; the far edge is a ~45 min walk
   delta_range_minutes: [-15, 8]    # transit minus walking; negative = transit wins
   spread_max_minutes: 20           # p90-p10 across the departure window
   cliff_max_minutes: 15            # "leave by" scale; red = go now

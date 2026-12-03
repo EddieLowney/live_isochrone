@@ -1729,10 +1729,13 @@ def test_raptor_config_cycle_fits_inside_its_period():
         f"{n} cells: {cycle_s:.1f}s of a {cfg.cycle_seconds:.0f}s period")
 
     # The real ceiling is the browser, not compute. Every refresh ships the
-    # whole GeoJSON and MapLibre re-tessellates it on the main thread, which
-    # starts to jank past roughly 8 MB. Measured at ~0.56 kB per cell.
-    payload_mb = n * 5.6e-4
-    assert payload_mb < 8.0, f"{n} cells is {payload_mb:.1f} MB per refresh"
+    # whole GeoJSON (~0.7 kB per cell). Measured at 15,769 cells (11 MB, 1.3 MB
+    # gzipped) on an M-series Mac: parse 26 ms, cell layer 21 ms, continuous
+    # field 168 ms of main-thread work per 20 s refresh, no frame over 50 ms
+    # outside the field render. Phones run ~3-5x slower, so ~12 MB is where a
+    # refresh starts to stall visibly on one.
+    payload_mb = n * 7.0e-4
+    assert payload_mb < 12.0, f"{n} cells is {payload_mb:.1f} MB per refresh"
     assert cfg.raw["engine"]["archive_every"] >= 5, (
         "30 s cycles need archive throttling or the store grows by millions "
         "of rows a day")
